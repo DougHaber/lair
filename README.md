@@ -53,6 +53,7 @@ Modules: [Chat](#chat---command-line-chat-interface) |
   - [Workflows and Dependencies](#workflows-and-dependencies)
   - [Comfy Usage & Examples](#comfy-usage--examples)
     - [image - Image Generation](#image---image-generation)
+    - [ltx2-i2v - LTX 2 Image to Video](#ltx2-i2v---ltx-2-image-to-video)
     - [ltxv-i2v - LTX Video Image to Video](#ltxv-i2v---ltx-video-image-to-video)
     - [ltxv-prompt - LTX Video Prompt Generation via Florence2](#ltxv-prompt---ltx-video-prompt-generation-via-florence2)
     - [hunyuan-video-t2v - Hunyuan Video Text to Video](#hunyuan-video-t2v---hunyuan-video-text-to-video)
@@ -288,7 +289,7 @@ The `/last-response` and `/history` commands respect the current Markdown render
 For instance, with Markdown rendering enabled, the literal `&lt;` is HTML encoded as `<`:
 
 ```
-crocodile> Print respond with the exact message: &lt;
+crocodile> Respond with the exact message: &lt;
 <
 ```
 
@@ -889,6 +890,17 @@ The ComfyUI Server must have all required nodes installed to use any given workf
       <td></td>
     </tr>
     <tr>
+      <td>ltx2-i2v</td>
+      <td>LTX 2 Image to Video</td>
+      <td><a href="https://github.com/Comfy-Org/workflow_templates/blob/main/templates/video_ltx2_i2v.json">ComfyUI LTX 2 image-to-video template</a> and <a href="https://github.com/Lightricks/ComfyUI-LTXVideo/tree/master/example_workflows/2.3">LTX 2.3 example workflows</a></td>
+      <td>
+        <ul>
+          <li>Recent ComfyUI with LTX 2 video nodes</li>
+          <li><a href="https://github.com/Acly/comfyui-tooling-nodes">comfyui-tooling-nodes</a></li>
+	    </ul>
+      </td>
+    </tr>
+    <tr>
       <td>ltxv-i2v</td>
       <td>LTX Video Image to Video</td>
       <td><a href="https://github.com/Lightricks/ComfyUI-LTXVideo">ComfyUI-LTXVideo</a> and <a href="https://comfyanonymous.github.io/ComfyUI_examples/ltxv/">Comfy Lightricks LTX-Video Examples</a></td>
@@ -1031,6 +1043,37 @@ convert monster-grid-full.jpg -resize 640x monster-grid.jpg
 ```
 
 ![Monster Dance Party Grid](docs/images/monster-grid.jpg "Monster Dance Party grid example - downscaled")
+
+#### ltx2-i2v - LTX 2 Image to Video
+
+The `ltx2-i2v` workflow is a lightweight LTX 2 image-to-video workflow based on ComfyUI's LTX 2 templates and Lightricks' LTX 2.3 examples. It does not run Florence2 or any automatic prompt generation. The prompt must be provided directly with `--prompt`, `--prompt-file`, or `comfy.ltx2_i2v.prompt`.
+
+This command targets LTX 2.3 distilled FP8 by default using `ltx-2.3-22b-distilled-fp8.safetensors`. A Gemma text encoder is still required by the workflow, and the default is `gemma_3_12B_it_fp4_mixed.safetensors`. The exact model placement depends on the ComfyUI server's model paths; the checkpoint must be visible to the checkpoint loader and the text encoder must be visible to the LTX text encoder loader.
+
+```bash
+lair comfy ltx2-i2v \
+    --image example.png \
+    --prompt 'The subject turns slowly toward the camera while soft ambient room tone plays in the background.'
+```
+
+The command writes `output.mp4` by default. Use `--output-file` / `-o` to choose another output filename. When using `--repeat` or a batch size greater than one, Lair appends a zero-padded counter to the output basename.
+
+The main generation settings live under `comfy.ltx2_i2v.*`. Common settings can be changed with flags:
+
+```bash
+lair comfy ltx2-i2v \
+    --image example.png \
+    --prompt-file prompt.txt \
+    --model-name ltx-2.3-22b-distilled-fp8.safetensors \
+    --text-encoder-name gemma_3_12B_it_fp4_mixed.safetensors \
+    --width 960 \
+    --height 544 \
+    --num-frames 121 \
+    --frame-rate 24 \
+    --seed 42
+```
+
+Model-only LoRAs can be provided with `--lora` / `-l` or configured under `comfy.ltx2_i2v.loras`, one LoRA per line. LoRAs use `{name}` or `{name}:{weight}` format.
 
 #### ltxv-i2v - LTX Video Image to Video
 

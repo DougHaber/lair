@@ -13,6 +13,7 @@ class DummyComfyCaller:
         self.defaults = {
             "image": {},
             "hunyuan-video-t2v": {},
+            "ltx2-i2v": {},
             "ltxv-i2v": {"output_format": "mp4"},
             "ltxv-prompt": {},
             "outpaint": {},
@@ -48,6 +49,11 @@ def test_comfy_init_adds_commands_and_event(monkeypatch):
     )
     monkeypatch.setattr(
         comfy_mod.Comfy,
+        "_add_argparse_ltx2_i2v",
+        lambda self, sp: (order.append("ltx2"), sp.add_parser("ltx2-i2v")),
+    )
+    monkeypatch.setattr(
+        comfy_mod.Comfy,
         "_add_argparse_ltxv_i2v",
         lambda self, sp: (order.append("i2v"), sp.add_parser("ltxv-i2v")),
     )
@@ -70,7 +76,7 @@ def test_comfy_init_adds_commands_and_event(monkeypatch):
     module = comfy_mod.Comfy(parser)
 
     sp_action = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    commands = {"image", "hunyuan-video-t2v", "ltxv-i2v", "ltxv-prompt", "outpaint", "upscale"}
+    commands = {"image", "hunyuan-video-t2v", "ltx2-i2v", "ltxv-i2v", "ltxv-prompt", "outpaint", "upscale"}
     assert commands.issubset(set(sp_action.choices.keys()))
     assert subscribed == [("chat.init", module)]
 
@@ -80,6 +86,7 @@ def test_comfy_init_adds_commands_and_event(monkeypatch):
     "command, args, field, value",
     [
         ("image", [], "comfy_command", "image"),
+        ("ltx2-i2v", [], "comfy_command", "ltx2-i2v"),
         ("ltxv-i2v", [], "comfy_command", "ltxv-i2v"),
         ("ltxv-prompt", [], "comfy_command", "ltxv-prompt"),
         ("outpaint", [], "comfy_command", "outpaint"),
@@ -98,6 +105,7 @@ def test_comfy_argument_parsing(monkeypatch, command, args, field, value):
         lambda self, sp: sp.add_parser("hunyuan-video-t2v"),
     )
     monkeypatch.setattr(comfy_mod.Comfy, "_add_argparse_image", lambda self, sp: sp.add_parser("image"))
+    monkeypatch.setattr(comfy_mod.Comfy, "_add_argparse_ltx2_i2v", lambda self, sp: sp.add_parser("ltx2-i2v"))
     monkeypatch.setattr(comfy_mod.Comfy, "_add_argparse_ltxv_i2v", lambda self, sp: sp.add_parser("ltxv-i2v"))
     monkeypatch.setattr(comfy_mod.Comfy, "_add_argparse_ltxv_prompt", lambda self, sp: sp.add_parser("ltxv-prompt"))
     monkeypatch.setattr(comfy_mod.Comfy, "_add_argparse_outpaint", lambda self, sp: sp.add_parser("outpaint"))

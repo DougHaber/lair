@@ -44,6 +44,7 @@ class Comfy:
 
         self._add_argparse_hunyuan_video_t2v(sub_parser)
         self._add_argparse_image(sub_parser)
+        self._add_argparse_ltx2_i2v(sub_parser)
         self._add_argparse_ltxv_i2v(sub_parser)
         self._add_argparse_ltxv_prompt(sub_parser)
         self._add_argparse_outpaint(sub_parser)
@@ -228,6 +229,108 @@ class Comfy:
         )
         command_parser.add_argument(
             "-w", "--output-width", type=int, dest="width", help=f"Output file width (default: {defaults['width']})"
+        )
+        command_parser.add_argument(
+            "-x",
+            "--seed",
+            type=int,
+            help=(
+                "The seed to use when sampling (default: "
+                f"{defaults['seed'] if defaults['seed'] is not None else 'random'})"
+            ),
+        )
+
+    def _add_argparse_ltx2_i2v(self, sub_parser: argparse._SubParsersAction) -> None:
+        command_parser = sub_parser.add_parser("ltx2-i2v", help="LTX 2 - Image to Video")
+        defaults = self.comfy.defaults["ltx2-i2v"]
+        output_file = lair.config.get("comfy.ltx2_i2v.output_file")
+        comfy_url = lair.config.get("comfy.url")
+
+        command_parser.add_argument("-b", "--batch-size", type=int, help="Batch size (default: 1)")
+        command_parser.add_argument(
+            "-c", "--cfg", type=float, help=f"Classifier-free guidance scale (default: {defaults['cfg']})"
+        )
+        command_parser.add_argument(
+            "-f",
+            "--frame-rate",
+            type=int,
+            help=f"Frame rate for conditioning and saving (default: {defaults['frame_rate']})",
+        )
+        command_parser.add_argument(
+            "-F",
+            "--num-frames",
+            type=int,
+            help=f"Number of frames to generate (default: {defaults['num_frames']}, must be N * 8 + 1)",
+        )
+        command_parser.add_argument(
+            "-H", "--height", type=int, help=f"Output latent height (default: {defaults['height']})"
+        )
+        command_parser.add_argument("-i", "--image", type=str, required=True, help="Input image file to use (required)")
+        command_parser.add_argument(
+            "-I",
+            "--image-strength",
+            type=float,
+            help=f"Image conditioning strength (default: {defaults['image_strength']})",
+        )
+        command_parser.add_argument(
+            "-l",
+            "--lora",
+            nargs="*",
+            type=str,
+            dest="loras",
+            help=(
+                "Model-only LoRAs to use. Can be specified multiple times. "
+                "Command line usage overrides LoRAs in the settings. "
+                "(format either: {name} or {name}:{weight})"
+            ),
+        )
+        command_parser.add_argument(
+            "-m",
+            "--model-name",
+            type=str,
+            help=f"Name of the LTX 2 checkpoint (default: {defaults['model_name']})",
+        )
+        command_parser.add_argument(
+            "-n", "--negative-prompt", type=str, help="Negative prompt to use for video generation"
+        )
+        command_parser.add_argument(
+            "-N", "--steps", type=int, help=f"Number of scheduler steps (default: {defaults['steps']})"
+        )
+        command_parser.add_argument(
+            "-o",
+            "--output-file",
+            default=output_file,
+            type=str,
+            help=(
+                f"File to write output to. When generating multiple videos, "
+                f"the basename becomes a prefix. (default: {output_file})"
+            ),
+        )
+        command_parser.add_argument("-p", "--prompt", type=str, help="Prompt to use.")
+        command_parser.add_argument("-P", "--prompt-file", type=str, help="File name to read a prompt from.")
+        command_parser.add_argument(
+            "-r",
+            "--repeat",
+            default=1,
+            type=int,
+            help=(
+                "Number of times to repeat. Total videos generated is number of repeats times batch size. (default: 1)"
+            ),
+        )
+        command_parser.add_argument(
+            "-s", "--sampler", type=str, help=f"Sampler to use for video generation (default: {defaults['sampler']})"
+        )
+        command_parser.add_argument(
+            "-t",
+            "--text-encoder-name",
+            type=str,
+            help=f"Name of the Gemma text encoder (default: {defaults['text_encoder_name']})",
+        )
+        command_parser.add_argument(
+            "-u", "--comfy-url", default=comfy_url, help=f"URL for the Comfy UI API (default: {comfy_url})"
+        )
+        command_parser.add_argument(
+            "-w", "--width", type=int, help=f"Output latent width (default: {defaults['width']})"
         )
         command_parser.add_argument(
             "-x",
@@ -511,6 +614,7 @@ class Comfy:
 
         self._add_argparse_hunyuan_video_t2v(sub_parser)
         self._add_argparse_image(sub_parser)
+        self._add_argparse_ltx2_i2v(sub_parser)
         self._add_argparse_ltxv_i2v(sub_parser)
         self._add_argparse_ltxv_prompt(sub_parser)
         self._add_argparse_upscale(sub_parser)

@@ -33,6 +33,22 @@ class DummyComfyCaller:
                 "loras": None,
                 "prompt": "",
             },
+            "ltx2-i2v": {
+                "batch_size": 1,
+                "cfg": 1.0,
+                "frame_rate": 24,
+                "height": 544,
+                "image_strength": 1.0,
+                "model_name": "model",
+                "negative_prompt": "",
+                "num_frames": 121,
+                "prompt": "",
+                "sampler": "euler",
+                "seed": None,
+                "steps": 20,
+                "text_encoder_name": "text",
+                "width": 960,
+            },
             "outpaint": {
                 "padding_top": 0,
                 "padding_right": 0,
@@ -220,11 +236,12 @@ def test_get_chat_command_parser(monkeypatch):
     order = []
     module._add_argparse_hunyuan_video_t2v = lambda sp: order.append("t2v")
     module._add_argparse_image = lambda sp: order.append("img")
+    module._add_argparse_ltx2_i2v = lambda sp: order.append("ltx2")
     module._add_argparse_ltxv_i2v = lambda sp: order.append("i2v")
     module._add_argparse_ltxv_prompt = lambda sp: order.append("prompt")
     module._add_argparse_upscale = lambda sp: order.append("up")
     parser = module._get_chat_command_parser()
-    assert order == ["t2v", "img", "i2v", "prompt", "up"]
+    assert order == ["t2v", "img", "ltx2", "i2v", "prompt", "up"]
     assert isinstance(parser, ErrorRaisingArgumentParser)
 
 
@@ -427,6 +444,22 @@ def test_comfy_parser_defaults(monkeypatch):
                         "scheduler": "normal",
                         "seed": None,
                     },
+                    "ltx2-i2v": {
+                        "batch_size": 1,
+                        "cfg": 1.0,
+                        "frame_rate": 24,
+                        "height": 544,
+                        "image_strength": 1.0,
+                        "model_name": "model",
+                        "negative_prompt": "",
+                        "num_frames": 121,
+                        "prompt": "",
+                        "sampler": "euler",
+                        "seed": None,
+                        "steps": 20,
+                        "text_encoder_name": "text",
+                        "width": 960,
+                    },
                     "ltxv-i2v": {
                         "cfg": 1.0,
                         "clip_name": "clip",
@@ -452,6 +485,7 @@ def test_comfy_parser_defaults(monkeypatch):
     config = {
         "comfy.image.output_file": "img.png",
         "comfy.hunyuan_video.output_file": "video.mp4",
+        "comfy.ltx2_i2v.output_file": "ltx2.mp4",
         "comfy.ltxv_i2v.output_file": "i2v.mp4",
         "comfy.ltxv_prompt.output_file": "prompt.txt",
         "comfy.url": "http://server",
@@ -463,6 +497,7 @@ def test_comfy_parser_defaults(monkeypatch):
 
     assert parser.parse_args(["image"]).output_file == "img.png"
     assert parser.parse_args(["hunyuan-video-t2v"]).output_file == "video.mp4"
+    assert parser.parse_args(["ltx2-i2v", "-i", "in.png"]).output_file == "ltx2.mp4"
     assert parser.parse_args(["ltxv-i2v", "-i", "in.png"]).output_file == "i2v.mp4"
     assert parser.parse_args(["ltxv-prompt", "-i", "in.png"]).output_file == "prompt.txt"
     assert parser.parse_args(["outpaint", "in.png"]).outpaint_files == ["in.png"]

@@ -18,6 +18,7 @@
 - cli: Fix session alias prompt so pressing enter keeps or removes the alias
 
 ### New Features
+- comfy: Add `ltx2-i2v` workflow for LTX 2 image-to-video generation
 - comfy: Add `outpaint` workflow for extending images
 - comfy: Add `--denoise` option for outpainting
 - tools: Add MCP remote tool support and `/mcp-refresh` command

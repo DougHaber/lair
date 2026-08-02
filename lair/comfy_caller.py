@@ -65,6 +65,20 @@ ImagePadForOutpaint: Any = None
 VAEEncodeForInpaint: Any = None
 ImageUpscaleWithModel: Any = None
 UpscaleModelLoader: Any = None
+EmptyLTXVLatentVideo: Any = None
+LTXVEmptyLatentAudio: Any = None
+LTXVConcatAVLatent: Any = None
+LTXVAudioVAELoader: Any = None
+LTXAVTextEncoderLoader: Any = None
+LoraLoaderModelOnly: Any = None
+ManualSigmas: Any = None
+CFGGuider: Any = None
+LTXVSeparateAVLatent: Any = None
+LTXVAudioVAEDecode: Any = None
+LTXVImgToVideoInplace: Any = None
+ResizeImageMaskNode: Any = None
+CreateVideo: Any = None
+SaveVideo: Any = None
 
 
 class ComfyCaller:
@@ -151,6 +165,7 @@ class ComfyCaller:
         self.workflows = {
             "hunyuan-video-t2v": self._workflow_hunyuan_video_t2v,
             "image": self._workflow_image,
+            "ltx2-i2v": self._workflow_ltx2_i2v,
             "ltxv-i2v": self._workflow_ltxv_i2v,
             "ltxv-prompt": self._workflow_ltxv_prompt,
             "outpaint": self._workflow_outpaint,
@@ -162,6 +177,7 @@ class ComfyCaller:
         self.defaults = {
             "hunyuan-video-t2v": self._get_defaults_hunyuan_video_t2v(),
             "image": self._get_defaults_image(),
+            "ltx2-i2v": self._get_defaults_ltx2_i2v(),
             "ltxv-i2v": self._get_defaults_ltxv_i2v(),
             "ltxv-prompt": self._get_defaults_ltxv_prompt(),
             "outpaint": self._get_defaults_outpaint(),
@@ -191,6 +207,24 @@ class ComfyCaller:
             model, clip = LoraLoader(model, clip, lora_model, weight, clip_weight)
 
         return model, clip
+
+    def _apply_model_loras(self, model: object, loras: list[str] | None) -> object:
+        """
+        Apply model-only LoRAs.
+
+        Args:
+            model: Model node to modify.
+            loras: LoRA arguments in ``name`` or ``name:weight`` form.
+
+        Returns:
+            The model node with all LoRAs applied.
+
+        """
+        for lora in loras or []:
+            lora_model, weight, _ = self._parse_lora_argument(lora)
+            model = LoraLoaderModelOnly(model, lora_model, weight)
+
+        return model
 
     def _ensure_seed(self, seed: int | None) -> int:
         """Return a random seed when one is not provided."""
@@ -388,6 +422,148 @@ class ComfyCaller:
             "stretch": lair.config.get("comfy.ltxv_i2v.scheduler_stretch"),
             "terminal": lair.config.get("comfy.ltxv_i2v.scheduler_terminal"),
         }
+
+    def _get_defaults_ltx2_i2v(self) -> dict[str, Any]:
+        """Return default parameters for the ``ltx2-i2v`` workflow."""
+        loras_val = lair.config.get("comfy.ltx2_i2v.loras")
+        loras = [lora for lora in str(loras_val).split("\n") if lora] if loras_val is not None else None
+
+        return {
+            "audio_vae_model_name": lair.config.get("comfy.ltx2_i2v.audio_vae_model_name"),
+            "base_shift": lair.config.get("comfy.ltx2_i2v.scheduler_base_shift"),
+            "batch_size": lair.config.get("comfy.ltx2_i2v.batch_size"),
+            "cfg": lair.config.get("comfy.ltx2_i2v.cfg"),
+            "frame_rate": lair.config.get("comfy.ltx2_i2v.frame_rate"),
+            "image": None,
+            "image_preprocess_pixels": lair.config.get("comfy.ltx2_i2v.image_preprocess_pixels"),
+            "image_resize_longer_edge": lair.config.get("comfy.ltx2_i2v.image_resize_longer_edge"),
+            "image_strength": lair.config.get("comfy.ltx2_i2v.image_strength"),
+            "loras": loras,
+            "manual_sigmas": lair.config.get("comfy.ltx2_i2v.manual_sigmas"),
+            "max_shift": lair.config.get("comfy.ltx2_i2v.scheduler_max_shift"),
+            "model_name": lair.config.get("comfy.ltx2_i2v.model_name"),
+            "negative_prompt": lair.config.get("comfy.ltx2_i2v.negative_prompt"),
+            "num_frames": lair.config.get("comfy.ltx2_i2v.num_frames"),
+            "prompt": lair.config.get("comfy.ltx2_i2v.prompt"),
+            "sampler": lair.config.get("comfy.ltx2_i2v.sampler"),
+            "seed": lair.config.get("comfy.ltx2_i2v.seed"),
+            "steps": lair.config.get("comfy.ltx2_i2v.steps"),
+            "stretch": lair.config.get("comfy.ltx2_i2v.scheduler_stretch"),
+            "terminal": lair.config.get("comfy.ltx2_i2v.scheduler_terminal"),
+            "text_encoder_name": lair.config.get("comfy.ltx2_i2v.text_encoder_name"),
+            "width": lair.config.get("comfy.ltx2_i2v.width"),
+            "height": lair.config.get("comfy.ltx2_i2v.height"),
+        }
+
+    async def _workflow_ltx2_i2v(
+        self,
+        image: str,
+        *,
+        audio_vae_model_name: str,
+        base_shift: float,
+        batch_size: int,
+        cfg: float,
+        frame_rate: int,
+        height: int,
+        image_preprocess_pixels: int,
+        image_resize_longer_edge: int,
+        image_strength: float,
+        loras: list[str] | None,
+        manual_sigmas: str | None,
+        max_shift: float,
+        model_name: str,
+        negative_prompt: str,
+        num_frames: int,
+        prompt: str,
+        sampler: str,
+        seed: int | None,
+        steps: int,
+        stretch: bool,
+        terminal: float,
+        text_encoder_name: str,
+        width: int,
+    ) -> list[bytes]:
+        """
+        Convert an input image to video using an LTX 2 workflow.
+
+        Args:
+            image: Input image path.
+            audio_vae_model_name: Audio VAE checkpoint name.
+            base_shift: Scheduler base shift.
+            batch_size: Latent batch size.
+            cfg: Classifier-free guidance scale.
+            frame_rate: Conditioning and output video frame rate.
+            height: Output latent height.
+            image_preprocess_pixels: LTXV preprocess crop padding.
+            image_resize_longer_edge: Longer edge used before preprocessing.
+            image_strength: Strength for image-to-video latent injection.
+            loras: Optional model-only LoRAs.
+            manual_sigmas: Optional comma-delimited manual sigma schedule.
+            max_shift: Scheduler max shift.
+            model_name: LTX 2 checkpoint name.
+            negative_prompt: Negative text prompt.
+            num_frames: Number of frames to generate.
+            prompt: Positive text prompt.
+            sampler: Sampler name.
+            seed: Random seed.
+            steps: Scheduler step count.
+            stretch: Whether to stretch the scheduler.
+            terminal: Scheduler terminal value.
+            text_encoder_name: Gemma text encoder model name.
+            width: Output latent width.
+
+        Returns:
+            Generated video bytes.
+
+        Raises:
+            ValueError: If no image path is provided.
+
+        """
+        if image is None:
+            raise ValueError("ltx2-i2v: Image must not be None")
+        seed = self._ensure_seed(seed)
+
+        with Workflow():
+            model, _, vae = CheckpointLoaderSimple(model_name)
+            model = self._apply_model_loras(model, loras)
+            clip = LTXAVTextEncoderLoader(text_encoder_name, model_name, "default")
+            audio_vae = LTXVAudioVAELoader(audio_vae_model_name)
+
+            positive = CLIPTextEncode(prompt, clip)
+            negative = CLIPTextEncode(negative_prompt, clip)
+            positive, negative = LTXVConditioning(positive, negative, frame_rate)
+
+            image_node, _ = ETNLoadImageBase64(self._image_to_base64(image))
+            image_node = ResizeImageMaskNode(image_node, "scale longer dimension", image_resize_longer_edge, "lanczos")
+            image_node = LTXVPreprocess(image_node, image_preprocess_pixels)
+
+            video_latent = EmptyLTXVLatentVideo(width, height, num_frames, batch_size)
+            video_latent = LTXVImgToVideoInplace(vae, image_node, video_latent, image_strength, False)
+            audio_latent = LTXVEmptyLatentAudio(audio_vae, num_frames, frame_rate, batch_size)
+            latent = LTXVConcatAVLatent(video_latent, audio_latent)
+
+            noise = RandomNoise(seed)
+            guider = CFGGuider(model, positive, negative, cfg)
+            sampler_node = KSamplerSelect(sampler)
+            if manual_sigmas:
+                sigmas = ManualSigmas(manual_sigmas)
+            else:
+                sigmas = LTXVScheduler(steps, max_shift, base_shift, stretch, terminal, latent)
+
+            sampled_latent, _ = SamplerCustomAdvanced(noise, guider, sampler_node, sigmas, latent)
+            video_latent, audio_latent = LTXVSeparateAVLatent(sampled_latent)
+            frames = VAEDecode(video_latent, vae)
+            audio = LTXVAudioVAEDecode(audio_latent, audio_vae)
+            video = CreateVideo(frames, audio, frame_rate)
+            save_node = SaveVideo(video, "LTX2", "auto", "auto")
+
+        output = save_node.wait()._output
+        videos = []
+        for key in ("videos", "gifs", "images"):
+            for video_info in output.get(key, []):
+                videos.append(self.view(video_info["filename"], type=video_info.get("type", "output")))
+
+        return videos
 
     async def _workflow_ltxv_i2v(
         self,

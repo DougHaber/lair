@@ -366,6 +366,58 @@ def test_get_defaults_hunyuan_and_outpaint(monkeypatch):
     assert op_defaults["cfg"] == 1
 
 
+def test_get_defaults_ltx2_i2v(monkeypatch):
+    cc = get_comfy_caller()()
+    values = {
+        "comfy.ltx2_i2v.audio_vae_model_name": "audio",
+        "comfy.ltx2_i2v.batch_size": 1,
+        "comfy.ltx2_i2v.cfg": 1.0,
+        "comfy.ltx2_i2v.frame_rate": 24,
+        "comfy.ltx2_i2v.height": 544,
+        "comfy.ltx2_i2v.image_preprocess_pixels": 18,
+        "comfy.ltx2_i2v.image_resize_longer_edge": 1536,
+        "comfy.ltx2_i2v.image_strength": 1.0,
+        "comfy.ltx2_i2v.loras": "motion.safetensors:0.5\nstyle.safetensors",
+        "comfy.ltx2_i2v.manual_sigmas": "1.0, 0.0",
+        "comfy.ltx2_i2v.model_name": "model",
+        "comfy.ltx2_i2v.negative_prompt": "negative",
+        "comfy.ltx2_i2v.num_frames": 121,
+        "comfy.ltx2_i2v.prompt": "prompt",
+        "comfy.ltx2_i2v.sampler": "sampler",
+        "comfy.ltx2_i2v.scheduler_base_shift": 0.95,
+        "comfy.ltx2_i2v.scheduler_max_shift": 2.05,
+        "comfy.ltx2_i2v.scheduler_stretch": True,
+        "comfy.ltx2_i2v.scheduler_terminal": 0.1,
+        "comfy.ltx2_i2v.seed": None,
+        "comfy.ltx2_i2v.steps": 20,
+        "comfy.ltx2_i2v.text_encoder_name": "text",
+        "comfy.ltx2_i2v.width": 960,
+    }
+    monkeypatch.setattr(importlib.import_module("lair").config, "get", lambda key, *a, **kw: values.get(key))
+
+    defaults = cc._get_defaults_ltx2_i2v()
+
+    assert defaults["loras"] == ["motion.safetensors:0.5", "style.safetensors"]
+    assert defaults["model_name"] == "model"
+    assert defaults["manual_sigmas"] == "1.0, 0.0"
+
+
+def test_apply_model_loras(monkeypatch):
+    cc = get_comfy_caller()()
+    caller_mod = importlib.import_module("lair.comfy_caller")
+    calls = []
+    monkeypatch.setattr(
+        caller_mod,
+        "LoraLoaderModelOnly",
+        lambda model, name, weight: calls.append((model, name, weight)) or f"{model}+{name}:{weight}",
+    )
+
+    model = cc._apply_model_loras("model", ["a.safetensors:0.5", "b.safetensors"])
+
+    assert model == "model+a.safetensors:0.5+b.safetensors:1.0"
+    assert calls == [("model", "a.safetensors", 0.5), ("model+a.safetensors:0.5", "b.safetensors", 1.0)]
+
+
 class DummyWF:
     def __enter__(self):
         return self
@@ -464,6 +516,99 @@ def test_workflow_ltxv_i2v(monkeypatch):
         )
     )
     assert result == ["view:vid"]
+
+
+def test_workflow_ltx2_i2v(monkeypatch):
+    cc = get_comfy_caller()()
+    with pytest.raises(ValueError):
+        asyncio.run(
+            cc._workflow_ltx2_i2v(
+                None,
+                audio_vae_model_name="audio",
+                base_shift=0.95,
+                batch_size=1,
+                cfg=1.0,
+                frame_rate=24,
+                height=544,
+                image_preprocess_pixels=18,
+                image_resize_longer_edge=1536,
+                image_strength=1.0,
+                loras=None,
+                manual_sigmas="1.0, 0.0",
+                max_shift=2.05,
+                model_name="model",
+                negative_prompt="negative",
+                num_frames=121,
+                prompt="prompt",
+                sampler="sampler",
+                seed=1,
+                steps=20,
+                stretch=True,
+                terminal=0.1,
+                text_encoder_name="text",
+                width=960,
+            )
+        )
+
+    caller_mod = importlib.import_module("lair.comfy_caller")
+    monkeypatch.setattr(caller_mod, "Workflow", DummyWF, raising=False)
+    monkeypatch.setattr(caller_mod, "CheckpointLoaderSimple", lambda name: ("model", "clip0", "vae"), raising=False)
+    monkeypatch.setattr(cc, "_apply_model_loras", lambda model, loras: f"{model}+loras")
+    monkeypatch.setattr(caller_mod, "LTXAVTextEncoderLoader", lambda *a: "clip", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVAudioVAELoader", lambda name: "audio_vae", raising=False)
+    monkeypatch.setattr(caller_mod, "CLIPTextEncode", lambda text, clip: f"{text}/{clip}", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVConditioning", lambda pos, neg, rate: (f"{pos}@{rate}", f"{neg}@{rate}"))
+    monkeypatch.setattr(cc.__class__, "_image_to_base64", lambda self, image: "b64")
+    monkeypatch.setattr(caller_mod, "ETNLoadImageBase64", lambda image: ("image", None), raising=False)
+    monkeypatch.setattr(caller_mod, "ResizeImageMaskNode", lambda *a: "resized", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVPreprocess", lambda image, pixels: "preprocessed", raising=False)
+    monkeypatch.setattr(caller_mod, "EmptyLTXVLatentVideo", lambda *a: "video_latent", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVImgToVideoInplace", lambda *a: "i2v_latent", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVEmptyLatentAudio", lambda *a: "audio_latent", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVConcatAVLatent", lambda *a: "av_latent", raising=False)
+    monkeypatch.setattr(caller_mod, "RandomNoise", lambda seed: f"noise:{seed}", raising=False)
+    monkeypatch.setattr(caller_mod, "CFGGuider", lambda *a: "guider", raising=False)
+    monkeypatch.setattr(caller_mod, "KSamplerSelect", lambda sampler: "sampler", raising=False)
+    monkeypatch.setattr(caller_mod, "ManualSigmas", lambda sigmas: f"sigmas:{sigmas}", raising=False)
+    monkeypatch.setattr(caller_mod, "SamplerCustomAdvanced", lambda *a: ("sampled", None), raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVSeparateAVLatent", lambda latent: ("video", "audio"), raising=False)
+    monkeypatch.setattr(caller_mod, "VAEDecode", lambda video, vae: "frames", raising=False)
+    monkeypatch.setattr(caller_mod, "LTXVAudioVAEDecode", lambda audio, vae: "wave", raising=False)
+    monkeypatch.setattr(caller_mod, "CreateVideo", lambda frames, audio, fps: "video_file", raising=False)
+    monkeypatch.setattr(caller_mod, "SaveVideo", lambda *a: DummyNode({"videos": [{"filename": "out.mp4"}]}))
+    monkeypatch.setattr(cc, "view", lambda filename, type="output": f"{type}:{filename}")
+    monkeypatch.setattr(cc, "_ensure_seed", lambda seed: 7)
+
+    result = asyncio.run(
+        cc._workflow_ltx2_i2v(
+            "input.png",
+            audio_vae_model_name="audio",
+            base_shift=0.95,
+            batch_size=1,
+            cfg=1.0,
+            frame_rate=24,
+            height=544,
+            image_preprocess_pixels=18,
+            image_resize_longer_edge=1536,
+            image_strength=1.0,
+            loras=["lora"],
+            manual_sigmas="1.0, 0.0",
+            max_shift=2.05,
+            model_name="model",
+            negative_prompt="negative",
+            num_frames=121,
+            prompt="prompt",
+            sampler="sampler",
+            seed=None,
+            steps=20,
+            stretch=True,
+            terminal=0.1,
+            text_encoder_name="text",
+            width=960,
+        )
+    )
+
+    assert result == ["output:out.mp4"]
 
 
 def test_workflow_hunyuan_video_t2v(monkeypatch):
