@@ -2,6 +2,8 @@
 
 # Lair
 
+![Logo](./logo.webp)
+
 CLI Tools for Working With Generative AI
 
 [Installation](#installation) |
