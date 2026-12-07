@@ -1,8 +1,6 @@
 <div align="center">
 
-# Lair
-
-![Logo](images/logo.webp)
+# <img src="images/logo.webp" alt="Lair" width="180">
 
 CLI Tools for Working With Generative AI
 
