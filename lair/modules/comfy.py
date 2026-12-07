@@ -68,11 +68,12 @@ class Comfy:
         command_parser.add_argument(
             "-l",
             "--lora",
+            action="extend",
             nargs="*",
             type=str,
             dest="loras",
             help=(
-                "Loras to use. Can be specified multiple times. These are processed in order. "
+                "LoRAs to use. Can be specified multiple times. "
                 "Command line usage overrides LoRAs in the settings. "
                 "(format either: {name}, {name}:{weight}, or {name}:{weight}:{clip_weight})"
             ),
@@ -166,11 +167,12 @@ class Comfy:
         command_parser.add_argument(
             "-l",
             "--lora",
+            action="extend",
             nargs="*",
             type=str,
             dest="loras",
             help=(
-                "Loras to use. Can be specified multiple times. These are processed in order. "
+                "LoRAs to use. Can be specified multiple times. "
                 "Command line usage overrides LoRAs in the settings. "
                 "(format either: {name}, {name}:{weight}, or {name}:{weight}:{clip_weight})"
             ),
@@ -275,6 +277,7 @@ class Comfy:
         command_parser.add_argument(
             "-l",
             "--lora",
+            action="extend",
             nargs="*",
             type=str,
             dest="loras",
@@ -526,11 +529,12 @@ class Comfy:
         command_parser.add_argument(
             "-l",
             "--lora",
+            action="extend",
             nargs="*",
             type=str,
             dest="loras",
             help=(
-                "Loras to use. Can be specified multiple times. These are processed in order. "
+                "LoRAs to use. Can be specified multiple times. "
                 "Command line usage overrides LoRAs in the settings. "
                 "(format either: {name}, {name}:{weight}, or {name}:{weight}:{clip_weight})"
             ),

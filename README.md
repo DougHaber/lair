@@ -1005,7 +1005,7 @@ Some example modes for `sdxl` and `sdxl_lightning` are placed in the default `~/
 
 Any number of LoRAs may be specified in either the configuration or from the command line. If LoRAs are provided on the command line, any specified in the settings are overridden and ignored. LoRAs can be written either as `{name}`, `{name}:{weight}`, or `{name}:{weight}:{clip_weight}`. If `weight` or `clip_weight` are not included, the default of `1.0` is used.
 
-On the command line `--lora` / `-l` may be provided multiple times. The LoRAs are used in the order provided.
+To specify multiple LoRAs, repeat `--lora` (or `-l`) or list several values after one flag.
 
 ```bash
 lair -M juggxl comfy image \

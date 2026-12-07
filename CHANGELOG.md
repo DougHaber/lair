@@ -1,6 +1,7 @@
 # WIP - v0.8.2+dev
 
 ### Bug Fixes
+- comfy: Keep all LoRAs supplied with repeated `--lora` or `-l` flags
 - comfy: Fix `ltxv-i2v` default model version
 - util: Fix issue where image attachments stopped working
 - util: Avoid adding empty user messages when using util sessions

@@ -1,6 +1,7 @@
 import argparse
 import sys
 import types
+from collections import defaultdict
 
 import pytest
 
@@ -122,3 +123,25 @@ def test_comfy_argument_parsing(monkeypatch, command, args, field, value):
 def test_module_info_contents():
     info = comfy_mod._module_info()
     assert info["class"] is comfy_mod.Comfy and "description" in info
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "command", [["image"], ["hunyuan-video-t2v"], ["ltx2-i2v", "-i", "in.png"], ["outpaint", "in.png"]]
+)
+@pytest.mark.parametrize(
+    "arguments, expected",
+    [
+        ([], None),
+        (["-l"], []),
+        (["-l", "A", "-l", "B"], ["A", "B"]),
+        (["--lora", "A:0.5", "B", "-l", "C", "--lora"], ["A:0.5", "B", "C"]),
+    ],
+)
+def test_comfy_lora_arguments(monkeypatch, command, arguments, expected):
+    caller = types.SimpleNamespace(defaults=defaultdict(lambda: defaultdict(str)))
+    monkeypatch.setattr(lair, "comfy_caller", types.SimpleNamespace(ComfyCaller=lambda: caller), raising=False)
+    monkeypatch.setattr(lair.events, "subscribe", lambda *args, **kwargs: None)
+    parser = argparse.ArgumentParser()
+    comfy_mod.Comfy(parser)
+    assert parser.parse_args([*command, *arguments]).loras == expected
