@@ -2,7 +2,7 @@
 
 # Lair
 
-![Logo](./logo.webp)
+![Logo](images/logo.webp)
 
 CLI Tools for Working With Generative AI
 
